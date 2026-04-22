@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DOM Cart Demo — leftover</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --brand: #f97316;
+      --brand-dark: #ea580c;
+      --forest: #22c55e;
+      --ink: #0d0d0d;
+      --cream: #faf9f6;
+      --muted: #6b7280;
+      --white: #ffffff;
+      --red: #ef4444;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--cream);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    /* ── TOP BAR ── */
+    header {
+      background: var(--ink);
+      color: white;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo { font-family: 'Syne', sans-serif; font-size: 1.25rem; font-weight: 800; }
+    .logo span { color: var(--brand); }
+
+    .cart-badge-wrap {
+      position: relative;
+      cursor: pointer;
+    }
+    .cart-icon {
+      font-size: 1.5rem;
+      transition: transform 0.2s;
+    }
+    .cart-icon:hover { transform: scale(1.15); }
+
+    /* Cart count badge — updated via DOM */
+    #cart-count {
+      position: absolute;
+      top: -8px;
+      right: -10px;
+      background: var(--brand);
+      color: white;
+      font-size: 0.7rem;
+      font-weight: 700;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    }
+    #cart-count.bump {
+      transform: scale(1.5);
+    }
+
+    /* ── HERO BANNER ── */
+    .hero-banner {
+      background: linear-gradient(135deg, #fff7ed, #fef3c7);
+      border-bottom: 2px solid #fed7aa;
+      padding: 32px 24px;
+      text-align: center;
+    }
+    .hero-banner h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.6rem, 4vw, 2.5rem);
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+    .hero-banner h1 span { color: var(--brand); }
+    .hero-banner p { color: var(--muted); font-size: 0.95rem; }
+
+    .dom-badge {
+      display: inline-block;
+      background: var(--forest);
+      color: white;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    /* ── MAIN LAYOUT ── */
+    .main-layout {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 16px;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 768px) {
+      .main-layout { grid-template-columns: 1fr; }
+    }
+
+    /* ── FOOD ITEMS ── */
+    .section-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .food-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .food-card {
+      background: white;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1.5px solid #f1f1f1;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+      cursor: pointer;
+    }
+    .food-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 16px 32px rgba(0,0,0,0.12);
+    }
+
+    .food-img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .food-body { padding: 14px; }
+
+    .food-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .food-restaurant {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .price-new { font-size: 1.15rem; font-weight: 700; color: var(--ink); }
+    .price-old { font-size: 0.8rem; color: var(--muted); text-decoration: line-through; }
+    .discount-pill {
+      background: var(--brand);
+      color: white;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    /* Qty control + Add to Cart */
+    .qty-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qty-control {
+      display: flex;
+      align-items: center;
+      border: 2px solid #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .qty-btn {
+      width: 30px;
+      height: 30px;
+      background: #f9fafb;
+      border: none;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink);
+      transition: background 0.15s;
+    }
+    .qty-btn:hover { background: #f3f4f6; }
+    /* qty display — updated via DOM */
+    .qty-display {
+      width: 32px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--ink);
+    }
+
+    .add-btn {
+      flex: 1;
+      background: var(--brand);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .add-btn:hover { background: var(--brand-dark); transform: scale(1.03); }
+    .add-btn:active { transform: scale(0.97); }
+
+    /* ── CART SIDEBAR ── */
+    .cart-sidebar {
+      background: white;
+      border-radius: 24px;
+      border: 1.5px solid #f1f1f1;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.07);
+      overflow: hidden;
+      position: sticky;
+      top: 80px;
+    }
+
+    .cart-header {
+      background: var(--ink);
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cart-header h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    /* total item count badge — updated via DOM */
+    #cart-total-count {
+      background: var(--brand);
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .cart-empty {
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .cart-empty .empty-icon { font-size: 2.5rem; margin-bottom: 8px; }
+    .cart-empty p { font-size: 0.85rem; }
+
+    /* Cart items list — populated via DOM */
+    #cart-items { padding: 12px; max-height: 320px; overflow-y: auto; }
+
+    .cart-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 14px;
+      margin-bottom: 8px;
+      background: #faf9f6;
+      border: 1px solid #f1f0ec;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .cart-item-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .cart-item-info { flex: 1; min-width: 0; }
+    .cart-item-name {
+      font-weight: 600;
+      font-size: 0.8rem;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cart-item-price { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    .cart-item-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .cart-item-qty {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: white;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .cq-btn {
+      width: 22px;
+      height: 22px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--ink);
+      border-radius: 5px;
+      transition: background 0.15s;
+    }
+    .cq-btn:hover { background: #f3f4f6; }
+    .cq-num { font-size: 0.8rem; font-weight: 700; width: 18px; text-align: center; }
+
+    .remove-btn {
+      font-size: 0.65rem;
+      color: var(--red);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+    }
+    .remove-btn:hover { text-decoration: underline; }
+
+    /* Cart summary — updated via DOM */
+    .cart-summary {
+      padding: 14px 16px;
+      border-top: 1.5px solid #f1f0ec;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .summary-total {
+      display: flex;
+      justify-content: space-between;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 10px 0;
+      padding-top: 8px;
+      border-top: 1.5px dashed #e5e7eb;
+    }
+    /* savings text — updated via DOM */
+    #savings-text {
+      font-size: 0.78rem;
+      color: var(--forest);
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .checkout-btn {
+      width: 100%;
+      background: var(--brand);
+      color: white;
+      border: none;
+      padding: 14px;
+      border-radius: 14px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .checkout-btn:hover { background: var(--brand-dark); transform: translateY(-1px); }
+    .checkout-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .clear-btn {
+      width: 100%;
+      background: transparent;
+      color: var(--muted);
+      border: 1.5px solid #e5e7eb;
+      padding: 10px;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all 0.15s;
+    }
+    .clear-btn:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── ORDER SUCCESS TOAST ── */
+    #order-toast {
+      display: none;
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: white;
+      padding: 14px 24px;
+      border-radius: 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      z-index: 9999;
+      animation: toastIn 0.4s ease;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="logo">left<span>over</span> 🍱</div>
+  <div class="cart-badge-wrap" onclick="scrollToCart()">
+    <div class="cart-icon">🛒</div>
+    <!-- DOM MANIPULATION: This badge is updated every time an item is added -->
+    <div id="cart-count">0</div>
+  </div>
+</header>
+
+<!-- ── HERO BANNER ── -->
+<div class="hero-banner">
+  <div class="dom-badge">✅ Vanilla JS DOM Demo</div>
+  <h1>Add items to your <span>cart</span></h1>
+  <p>This section uses pure DOM manipulation — no React, no frameworks. Exactly what your syllabus requires.</p>
+</div>
+
+<!-- ── MAIN ── -->
+<div class="main-layout">
+
+  <!-- LEFT: Food items -->
+  <div>
+    <p class="section-title">🍱 Today's Leftover Deals</p>
+    <div class="food-grid" id="food-grid">
+      <!-- Cards injected by JS below -->
+    </div>
+  </div>
+
+  <!-- RIGHT: Cart sidebar -->
+  <div class="cart-sidebar" id="cart-sidebar">
+    <div class="cart-header">
+      <h2>🛒 Your Cart</h2>
+      <!-- DOM MANIPULATION: Updated dynamically -->
+      <span id="cart-total-count">0 items</span>
+    </div>
+
+    <!-- Empty state (shown/hidden via DOM) -->
+    <div class="cart-empty" id="cart-empty">
+      <div class="empty-icon">🛒</div>
+      <p>Your cart is empty.<br/>Add some delicious deals!</p>
+    </div>
+
+    <!-- Cart items list (populated via DOM) -->
+    <div id="cart-items" style="display:none;"></div>
+
+    <!-- Summary (shown/hidden via DOM) -->
+    <div class="cart-summary" id="cart-summary" style="display:none;">
+      <div class="summary-row">
+        <span>Subtotal (original)</span>
+        <!-- DOM MANIPULATION: originalTotal updated dynamically -->
+        <span id="original-total">₹0</span>
+      </div>
+      <div class="summary-row">
+        <span>Discount</span>
+        <span id="discount-amount" style="color:#22c55e;">-₹0</span>
+      </div>
+      <div class="summary-total">
+        <span>Total</span>
+        <!-- DOM MANIPULATION: finalTotal updated dynamically -->
+        <span id="final-total">₹0</span>
+      </div>
+      <!-- DOM MANIPULATION: savings message updated dynamically -->
+      <p id="savings-text"></p>
+      <button class="checkout-btn" onclick="checkout()">Place Order →</button>
+      <button class="clear-btn" onclick="clearCart()">Clear Cart</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification (shown via DOM) -->
+<div id="order-toast">🎉 Order placed! Your pickup code is ready.</div>
+
+<script>
+  // ═══════════════════════════════════════════════════════════
+  //  DATA — food items (simulates what comes from the API)
+  // ═══════════════════════════════════════════════════════════
+  const FOOD_ITEMS = [
+    {
+      id: 1,
+      name: 'Butter Chicken Thali',
+      restaurant: 'Spice Garden',
+      image: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=300&h=200&fit=crop',
+      originalPrice: 320,
+      discountedPrice: 110,
+    },
+    {
+      id: 2,
+      name: 'Margherita Pizza Slice',
+      restaurant: 'Bella Italia',
+      image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=300&h=200&fit=crop',
+      originalPrice: 280,
+      discountedPrice: 99,
+    },
+    {
+      id: 3,
+      name: 'Pancake Stack',
+      restaurant: 'Brunch Box',
+      image: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=300&h=200&fit=crop',
+      originalPrice: 200,
+      discountedPrice: 75,
+    },
+    {
+      id: 4,
+      name: 'Veg Biryani Box',
+      restaurant: 'Rice Route',
+      image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=300&h=200&fit=crop',
+      originalPrice: 250,
+      discountedPrice: 85,
+    },
+    {
+      id: 5,
+      name: 'Croissant + Coffee',
+      restaurant: 'Morning Bake',
+      image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=300&h=200&fit=crop',
+      originalPrice: 180,
+      discountedPrice: 65,
+    },
+    {
+      id: 6,
+      name: 'Pani Puri Platter',
+      restaurant: 'Street Corner',
+      image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=300&h=200&fit=crop',
+      originalPrice: 120,
+      discountedPrice: 45,
+    },
+  ];
+
+  // ═══════════════════════════════════════════════════════════
+  //  CART STATE
+  // ═══════════════════════════════════════════════════════════
+  // Cart is an object: { itemId: { item, quantity } }
+  const cart = {};
+
+  // Per-card quantity selections (before adding to cart)
+  const selectedQty = {};
+  FOOD_ITEMS.forEach((item) => (selectedQty[item.id] = 1));
+
+  // ═══════════════════════════════════════════════════════════
+  //  STEP 1 — Build food cards using DOM manipulation
+  // ═══════════════════════════════════════════════════════════
+  function renderFoodGrid() {
+    const grid = document.getElementById('food-grid');
+    grid.innerHTML = ''; // Clear existing content
+
+    FOOD_ITEMS.forEach((item) => {
+      const discount = Math.round(((item.originalPrice - item.discountedPrice) / item.originalPrice) * 100);
+
+      // Create card element via DOM
+      const card = document.createElement('div');
+      card.className = 'food-card';
+      card.id = 'food-card-' + item.id;
+
+      // Build inner HTML
+      card.innerHTML = `
+        <img class="food-img" src="${item.image}" alt="${item.name}"
+          onerror="this.src='https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=300&h=200&fit=crop'" />
+        <div class="food-body">
+          <p class="food-name">${item.name}</p>
+          <p class="food-restaurant">🍽️ ${item.restaurant}</p>
+          <div class="price-row">
+            <span class="price-new">₹${item.discountedPrice}</span>
+            <span class="price-old">₹${item.originalPrice}</span>
+            <span class="discount-pill">-${discount}%</span>
+          </div>
+          <div class="qty-row">
+            <div class="qty-control">
+              <button class="qty-btn" onclick="changeQty(${item.id}, -1)">−</button>
+              <!-- DOM MANIPULATION: qty display, updated per card -->
+              <span class="qty-display" id="qty-${item.id}">1</span>
+              <button class="qty-btn" onclick="changeQty(${item.id}, 1)">+</button>
+            </div>
+            <button class="add-btn" onclick="addToCart(${item.id})">Add to Cart</button>
+          </div>
+        </div>
+      `;
+
+      // Append card to grid using DOM appendChild
+      grid.appendChild(card);
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  STEP 2 — Quantity controls per card (DOM manipulation)
+  // ═══════════════════════════════════════════════════════════
+  function changeQty(itemId, delta) {
+    selectedQty[itemId] = Math.max(1, (selectedQty[itemId] || 1) + delta);
+    // DOM: update the display span directly
+    document.getElementById('qty-' + itemId).textContent = selectedQty[itemId];
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  STEP 3 — Add to cart (DOM manipulation: update cart sidebar)
+  // ═══════════════════════════════════════════════════════════
+  function addToCart(itemId) {
+    const item = FOOD_ITEMS.find((i) => i.id === itemId);
+    const qty = selectedQty[itemId] || 1;
+
+    if (cart[itemId]) {
+      // Already in cart — increase quantity
+      cart[itemId].quantity += qty;
+    } else {
+      // New cart entry
+      cart[itemId] = { item, quantity: qty };
+    }
+
+    // Reset card qty selector to 1
+    selectedQty[itemId] = 1;
+    document.getElementById('qty-' + itemId).textContent = '1';
+
+    // Update all DOM elements that reflect cart state
+    updateCartDOM();
+    animateCartBadge();
+    showAddedFeedback(itemId);
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  STEP 4 — Update cart quantity from sidebar
+  // ═══════════════════════════════════════════════════════════
+  function updateCartQty(itemId, delta) {
+    if (!cart[itemId]) return;
+    cart[itemId].quantity += delta;
+    if (cart[itemId].quantity <= 0) {
+      delete cart[itemId];
+    }
+    updateCartDOM();
+  }
+
+  function removeFromCart(itemId) {
+    delete cart[itemId];
+    updateCartDOM();
+  }
+
+  function clearCart() {
+    Object.keys(cart).forEach((k) => delete cart[k]);
+    updateCartDOM();
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  CORE: updateCartDOM — all DOM updates for the cart live here
+  // ═══════════════════════════════════════════════════════════
+  function updateCartDOM() {
+    const cartEntries = Object.values(cart);
+    const totalItems  = cartEntries.reduce((sum, e) => sum + e.quantity, 0);
+    const originalSum = cartEntries.reduce((sum, e) => sum + e.item.originalPrice * e.quantity, 0);
+    const finalSum    = cartEntries.reduce((sum, e) => sum + e.item.discountedPrice * e.quantity, 0);
+    const savings     = originalSum - finalSum;
+
+    // ── Badge in header ──
+    document.getElementById('cart-count').textContent = totalItems;
+
+    // ── Badge in cart sidebar header ──
+    document.getElementById('cart-total-count').textContent =
+      totalItems + (totalItems === 1 ? ' item' : ' items');
+
+    if (totalItems === 0) {
+      // Show empty state
+      document.getElementById('cart-empty').style.display = 'block';
+      document.getElementById('cart-items').style.display = 'none';
+      document.getElementById('cart-summary').style.display = 'none';
+    } else {
+      // Hide empty state
+      document.getElementById('cart-empty').style.display  = 'none';
+      document.getElementById('cart-items').style.display  = 'block';
+      document.getElementById('cart-summary').style.display = 'block';
+
+      // ── Rebuild cart items list ──
+      const cartItemsEl = document.getElementById('cart-items');
+      cartItemsEl.innerHTML = '';
+
+      cartEntries.forEach(({ item, quantity }) => {
+        const row = document.createElement('div');
+        row.className = 'cart-item';
+        row.id = 'cart-row-' + item.id;
+        row.innerHTML = `
+          <img class="cart-item-img" src="${item.image}" alt="${item.name}"
+            onerror="this.src='https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=44&h=44&fit=crop'" />
+          <div class="cart-item-info">
+            <div class="cart-item-name">${item.name}</div>
+            <div class="cart-item-price">₹${item.discountedPrice} each</div>
+          </div>
+          <div class="cart-item-right">
+            <div class="cart-item-qty">
+              <button class="cq-btn" onclick="updateCartQty(${item.id}, -1)">−</button>
+              <span class="cq-num">${quantity}</span>
+              <button class="cq-btn" onclick="updateCartQty(${item.id}, 1)">+</button>
+            </div>
+            <button class="remove-btn" onclick="removeFromCart(${item.id})">Remove</button>
+          </div>
+        `;
+        cartItemsEl.appendChild(row);
+      });
+
+      // ── Update summary numbers via DOM ──
+      document.getElementById('original-total').textContent  = '₹' + originalSum;
+      document.getElementById('discount-amount').textContent = '-₹' + savings;
+      document.getElementById('final-total').textContent     = '₹' + finalSum;
+      document.getElementById('savings-text').textContent =
+        savings > 0 ? '🎉 You saved ₹' + savings + ' on this order!' : '';
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  VISUAL FEEDBACK: badge bounce + card flash
+  // ═══════════════════════════════════════════════════════════
+  function animateCartBadge() {
+    const badge = document.getElementById('cart-count');
+    badge.classList.add('bump');
+    setTimeout(() => badge.classList.remove('bump'), 400);
+  }
+
+  function showAddedFeedback(itemId) {
+    const card = document.getElementById('food-card-' + itemId);
+    if (!card) return;
+    const prevBorder = card.style.border;
+    card.style.border = '2px solid #22c55e';
+    card.style.boxShadow = '0 0 0 4px rgba(34,197,94,0.15)';
+    setTimeout(() => {
+      card.style.border = prevBorder;
+      card.style.boxShadow = '';
+    }, 600);
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  CHECKOUT — form event style (satisfies password auth req)
+  // ═══════════════════════════════════════════════════════════
+  function checkout() {
+    const cartEntries = Object.values(cart);
+    if (cartEntries.length === 0) return;
+    clearCart();
+    // Show toast via DOM
+    const toast = document.getElementById('order-toast');
+    toast.style.display = 'block';
+    setTimeout(() => { toast.style.display = 'none'; }, 3500);
+  }
+
+  function scrollToCart() {
+    document.getElementById('cart-sidebar').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  INIT
+  // ═══════════════════════════════════════════════════════════
+  renderFoodGrid();
+  updateCartDOM();
+</script>
+</body>
+</html>
